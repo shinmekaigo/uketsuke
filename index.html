@@ -69,6 +69,43 @@
     .selected-box p { font-size: 30px; margin: 8px 0; }
     .selected-label { font-size: 22px; color: #888; margin-bottom: 10px; }
 
+    /* 縦向きのときは、左右に分けた部分を縦に並べる */
+    .split .side, .split .main { width: 100%; }
+
+    /* ===== iPad横向き：左右2列にして、スクロールなしで収める ===== */
+    @media (orientation: landscape) and (min-width: 900px) {
+      body { padding: 12px; }
+      .step { max-width: 1180px; padding: 22px 26px; }
+      h2 { font-size: 30px; margin: 0 0 12px; }
+      .hint { font-size: 20px; margin: 0 0 12px; }
+      .btn { padding: 20px; margin: 12px auto; font-size: 28px; }
+      .btn-gray { padding: 16px; font-size: 24px; }
+
+      /* 左：見出し・表示欄・ボタン　右：キーボード */
+      .split.active { display: grid; grid-template-columns: 36% 1fr; gap: 24px; align-items: center; }
+      .split .side .row-btns { width: 100%; flex-wrap: wrap; }
+      .split .side .row-btns .btn { padding: 18px 8px; font-size: 26px; }
+      .split .display { width: 100%; font-size: 40px; padding: 12px; margin-bottom: 12px; }
+      .split .btn-mic { width: 100%; padding: 14px; font-size: 24px; margin-bottom: 8px; }
+
+      .kana-grid { width: 100%; gap: 6px; }
+      .kana-key { font-size: 32px; padding: 17px 0; }
+      .kana-func { width: 100%; gap: 6px; margin-top: 8px; }
+      .kana-func .kana-key { font-size: 20px; padding: 16px 0; }
+
+      .keypad { width: 100%; gap: 12px; margin: 0; }
+      .key { font-size: 40px; padding: 20px 0; }
+
+      .grid4 { grid-template-columns: repeat(6, 1fr); gap: 12px; }
+      .pick-btn { font-size: 28px; padding: 22px 0; }
+      .grid2 { grid-template-columns: repeat(4, 1fr); }
+      .grid2 .pick-btn { font-size: 32px; padding: 40px 0; }
+
+      .selected-box { padding: 14px 20px; margin-bottom: 12px; }
+      .selected-box p { font-size: 26px; margin: 4px 0; }
+      .summary p { font-size: 26px; padding: 8px 5px; }
+    }
+
     .summary { margin-bottom: 20px; }
     .summary p { text-align: left; font-size: 28px; border-bottom: 2px solid #eee; padding: 12px 5px; margin: 0; }
     .done-text { font-size: 30px; }
@@ -83,18 +120,22 @@
   </div>
 
   <!-- 50音キーボード（名前・会社名などの入力に共通で使う） -->
-  <div id="stepKana" class="step">
-    <h2 id="kana-title">お名前</h2>
-    <p class="hint" id="kana-hint">ひらがなで押してください</p>
-    <div class="display" id="kana-display"></div>
-    <button class="btn btn-mic" id="kana-mic" onclick="startMic(this)">🎙 声で入力</button>
-    <div class="kana-grid" id="kana-grid"></div>
-    <div class="kana-func" id="kana-func"></div>
-    <p class="msg" id="msg-kana"></p>
-    <div class="row-btns">
-      <button class="btn btn-gray" id="kana-back" onclick="kanaBack()">← 戻る</button>
-      <button class="btn" id="kana-skip" style="display:none; background:#FFB74D;" onclick="kanaSkip()">なし</button>
-      <button class="btn" onclick="kanaDone()">決定</button>
+  <div id="stepKana" class="step split">
+    <div class="side">
+      <h2 id="kana-title">お名前</h2>
+      <p class="hint" id="kana-hint">ひらがなで押してください</p>
+      <div class="display" id="kana-display"></div>
+      <button class="btn btn-mic" id="kana-mic" onclick="startMic(this)">🎙 声で入力</button>
+      <p class="msg" id="msg-kana"></p>
+      <div class="row-btns">
+        <button class="btn btn-gray" id="kana-back" onclick="kanaBack()">← 戻る</button>
+        <button class="btn" id="kana-skip" style="display:none; background:#FFB74D;" onclick="kanaSkip()">なし</button>
+        <button class="btn" onclick="kanaDone()">決定</button>
+      </div>
+    </div>
+    <div class="main">
+      <div class="kana-grid" id="kana-grid"></div>
+      <div class="kana-func" id="kana-func"></div>
     </div>
   </div>
 
@@ -149,27 +190,35 @@
   </div>
 
   <!-- 電話番号（テンキー） -->
-  <div id="stepPhone" class="step">
-    <h2>ご連絡先（電話番号）</h2>
-    <p class="hint" id="phone-hint" style="margin-top:-15px"></p>
-    <div class="display" id="disp-contact"></div>
-    <div class="keypad" id="pad-contact"></div>
-    <p class="msg" id="msg-contact"></p>
-    <div class="row-btns">
-      <button class="btn btn-gray" onclick="showPeople()">← 戻る</button>
-      <button class="btn" onclick="contactNext()">次へ</button>
+  <div id="stepPhone" class="step split">
+    <div class="side">
+      <h2>ご連絡先（電話番号）</h2>
+      <p class="hint" id="phone-hint"></p>
+      <div class="display" id="disp-contact"></div>
+      <p class="msg" id="msg-contact"></p>
+      <div class="row-btns">
+        <button class="btn btn-gray" onclick="showPeople()">← 戻る</button>
+        <button class="btn" onclick="contactNext()">次へ</button>
+      </div>
+    </div>
+    <div class="main">
+      <div class="keypad" id="pad-contact"></div>
     </div>
   </div>
 
   <!-- 体温（テンキー） -->
-  <div id="stepTemp" class="step">
-    <h2 id="temp-title">本日の体温</h2>
-    <div class="display" id="disp-temp"></div>
-    <div class="keypad" id="pad-temp"></div>
-    <p class="msg" id="msg-temp">数字を3つ押してください（例：3 → 6 → 5 で 36.5℃）</p>
-    <div class="row-btns">
-      <button class="btn btn-gray" onclick="askName()">← 戻る</button>
-      <button class="btn" onclick="tempNext()">次へ</button>
+  <div id="stepTemp" class="step split">
+    <div class="side">
+      <h2 id="temp-title">本日の体温</h2>
+      <div class="display" id="disp-temp"></div>
+      <p class="msg" id="msg-temp">数字を3つ押してください（例：3 → 6 → 5 で 36.5℃）</p>
+      <div class="row-btns">
+        <button class="btn btn-gray" onclick="askName()">← 戻る</button>
+        <button class="btn" onclick="tempNext()">次へ</button>
+      </div>
+    </div>
+    <div class="main">
+      <div class="keypad" id="pad-temp"></div>
     </div>
   </div>
 
