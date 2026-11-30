@@ -46,6 +46,11 @@
     .key:active { background: #FFB74D; }
     .key-sub { font-size: 28px; background: #EEEEEE; }
 
+    .rel-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; width: 95%; margin: 0 auto; }
+    .rel-btn { font-size: 30px; font-weight: bold; padding: 26px 0; border: none; border-radius: 16px; background: #FF9800; color: white; }
+    .rel-btn:active { transform: scale(0.95); }
+    .rel-btn.sub { background: #FFE0B2; color: #E65100; }
+
     .summary { margin-bottom: 20px; }
     .summary p { text-align: left; font-size: 28px; border-bottom: 2px solid #eee; padding: 12px 5px; margin: 0; }
     .done-text { font-size: 30px; }
@@ -131,11 +136,8 @@
 
   <!-- 続柄 -->
   <div id="step4" class="step">
-    <h2>続柄</h2>
-    <button class="btn" onclick="setRelation('夫・妻')">夫・妻</button>
-    <button class="btn" onclick="setRelation('長男・長女')">長男・長女</button>
-    <button class="btn" onclick="setRelation('孫')">孫</button>
-    <button class="btn" onclick="setRelation('その他')">その他</button>
+    <h2>続柄をお選びください</h2>
+    <div class="rel-grid" id="rel-grid"></div>
   </div>
 
   <!-- 電話番号（テンキー） -->
@@ -247,12 +249,24 @@
     }
 
     // ===== 話した文を「面会先・続柄・お名前」に分ける =====
+    // 話した言葉の中から見つける続柄（長い言葉から順に探す）
     const RELATIONS = [
-      '長男の嫁','次男の嫁','息子の嫁','長男の妻','義理の息子','義理の娘',
-      '長男','長女','次男','次女','三男','三女','息子','娘','孫','ひ孫',
-      '夫','妻','主人','旦那','嫁','婿','兄','弟','姉','妹','甥','姪',
-      'いとこ','従兄弟','従姉妹','親戚','友人','友達','知人','父','母'
+      '長男の嫁','次男の嫁','三男の嫁','息子の嫁','長女の婿','次女の婿','娘の婿','長男の妻','義理の息子','義理の娘',
+      '長男','長女','次男','次女','三男','三女','四男','四女','息子','娘','孫','ひ孫','曾孫',
+      '夫','妻','主人','旦那','嫁','婿','兄','弟','姉','妹','甥っ子','姪っ子','甥','姪',
+      '叔父','叔母','伯父','伯母','おじ','おば','いとこ','従兄弟','従姉妹',
+      '家族','親族','親戚','友人','友達','知人','父','母'
     ].sort((a, b) => b.length - a.length);
+
+    // 続柄を選ぶ画面のボタン
+    const RELATION_BUTTONS = [
+      '夫','妻','長男','長女',
+      '次男','次女','三男','三女',
+      '息子','娘','嫁','婿',
+      '孫','ひ孫','兄','弟',
+      '姉','妹','甥','姪',
+      '親戚','家族','友人','その他'
+    ];
 
     const SELF_END = /(です|と申します|といいます|と言います|でございます)/;
 
@@ -496,6 +510,15 @@
       if (data.purpose === '業者・医療') showStep(5);
       else showStep(4);
     }
+
+    // 続柄ボタンを並べる
+    RELATION_BUTTONS.forEach(r => {
+      const b = document.createElement('button');
+      b.className = 'rel-btn' + (['親戚', '家族', '友人', 'その他'].indexOf(r) >= 0 ? ' sub' : '');
+      b.innerText = r;
+      b.onclick = () => setRelation(r);
+      document.getElementById('rel-grid').appendChild(b);
+    });
 
     function setRelation(v) {
       data.relation = v;
