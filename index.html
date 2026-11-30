@@ -12,30 +12,87 @@
     h2 { color: #E65100; font-size: 38px; line-height: 1.4; margin: 0 0 35px; }
     .btn { display: block; width: 90%; margin: 20px auto; padding: 28px 20px; font-size: 32px; font-weight: bold; background-color: #FF9800; color: white; border: none; border-radius: 16px; cursor: pointer; }
     .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; }
     .btn-mic { background-color: #FF5722; border-radius: 60px; margin-bottom: 10px; }
+    .btn-big-mic { font-size: 40px; padding: 45px 20px; }
     .btn-mic.listening { background-color: #D32F2F; animation: pulse 1s infinite; }
     .btn-cand { background-color: #FFFFFF; color: #E65100; border: 4px solid #FF9800; }
     .btn-add { background-color: #FFFFFF; color: #E65100; border: 4px dashed #FF9800; }
     .btn-gray { background-color: #9E9E9E; font-size: 26px; padding: 22px 20px; }
+    .btn-link { background: none; color: #757575; font-size: 22px; text-decoration: underline; padding: 10px; font-weight: normal; }
     @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
     .mic-msg { min-height: 1.5em; font-size: 22px; color: #BF360C; margin: 0 0 15px; }
     input { box-sizing: border-box; width: 90%; padding: 24px; font-size: 32px; border: 3px solid #FFCC80; border-radius: 14px; margin-bottom: 20px; }
     input:focus { outline: none; border-color: #FF9800; }
+
+    .example { background: #FFF8E1; border: 3px solid #FFCC80; border-radius: 16px; padding: 25px; margin: 0 auto 25px; width: 90%; box-sizing: border-box; font-size: 30px; line-height: 1.6; }
+    .example small { display: block; font-size: 22px; color: #888; margin-bottom: 8px; }
+    .heard { font-size: 24px; color: #555; min-height: 1.4em; margin-bottom: 10px; }
+
+    .check-row { display: flex; align-items: center; justify-content: space-between; width: 90%; margin: 0 auto; border-bottom: 2px solid #eee; padding: 18px 5px; text-align: left; box-sizing: border-box; }
+    .check-row .label { font-size: 22px; color: #888; }
+    .check-row .value { font-size: 32px; font-weight: bold; white-space: pre-line; }
+    .check-row .warn { color: #D32F2F; font-size: 24px; }
+    .btn-edit { background: #FFFFFF; color: #E65100; border: 3px solid #FF9800; border-radius: 12px; font-size: 22px; padding: 12px 18px; white-space: nowrap; margin-left: 10px; }
+
     .selected-box { background: #FFF8E1; border: 3px solid #FFCC80; border-radius: 16px; padding: 20px; margin: 0 auto 20px; width: 90%; box-sizing: border-box; text-align: left; }
     .selected-box p { font-size: 30px; margin: 8px 0; }
     .selected-label { font-size: 22px; color: #888; margin-bottom: 10px; }
+
+    .display { width: 90%; margin: 0 auto 20px; box-sizing: border-box; border: 3px solid #FFCC80; border-radius: 14px; padding: 20px; font-size: 48px; font-weight: bold; letter-spacing: 2px; min-height: 1.5em; background: #FFFDF7; }
+    .display .ph { color: #BBB; font-weight: normal; font-size: 32px; }
+    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: 90%; margin: 0 auto 10px; }
+    .key { font-size: 44px; font-weight: bold; padding: 22px 0; border: none; border-radius: 16px; background: #FFE0B2; color: #333; }
+    .key:active { background: #FFB74D; }
+    .key-sub { font-size: 28px; background: #EEEEEE; }
+
     .summary { margin-bottom: 20px; }
     .summary p { text-align: left; font-size: 28px; border-bottom: 2px solid #eee; padding: 12px 5px; margin: 0; }
     .done-text { font-size: 30px; }
   </style>
 </head>
 <body>
+  <!-- 用件 -->
   <div id="step1" class="step active">
     <h2>ご用件をお選びください</h2>
-    <button class="btn" onclick="nextStep(2, 'purpose', '面会')">👥 面会（ご家族など）</button>
-    <button class="btn" onclick="nextStep(2, 'purpose', '業者・医療')">🏢 業者・医療関係</button>
+    <button class="btn" onclick="startVisit()">👥 面会（ご家族など）</button>
+    <button class="btn" onclick="startBusiness()">🏢 業者・医療関係</button>
   </div>
 
+  <!-- 面会：まとめて話す -->
+  <div id="stepVoice" class="step">
+    <h2>マイクを押して<br>このようにお話しください</h2>
+    <div class="example">
+      <small>例</small>
+      「<b>山田花子</b>の面会に来た、<br><b>長男</b>の<b>山田太郎</b>です」
+    </div>
+    <button class="btn btn-mic btn-big-mic" onclick="startMic('voice', this)">🎙 話す</button>
+    <p class="heard" id="heard"></p>
+    <p class="mic-msg" id="msg-voice"></p>
+    <button class="btn btn-link" onclick="startManual()">うまく話せない方は、1つずつ入力</button>
+  </div>
+
+  <!-- 面会：内容の確認 -->
+  <div id="stepCheck" class="step">
+    <h2>この内容でよろしいですか？</h2>
+    <div class="check-row">
+      <div><div class="label">面会先</div><div class="value" id="chk-target"></div></div>
+      <button class="btn-edit" onclick="editTarget()">変更</button>
+    </div>
+    <div class="check-row">
+      <div><div class="label">続柄</div><div class="value" id="chk-relation"></div></div>
+      <button class="btn-edit" onclick="editRelation()">変更</button>
+    </div>
+    <div class="check-row">
+      <div><div class="label">お名前</div><div class="value" id="chk-visitor"></div></div>
+      <button class="btn-edit" onclick="editVisitor()">変更</button>
+    </div>
+    <p class="mic-msg" id="msg-check"></p>
+    <button class="btn" id="btn-check-ok" onclick="checkOk()">はい、次へ</button>
+    <button class="btn btn-gray" onclick="startVisit()">もう一度話す</button>
+  </div>
+
+  <!-- 訪問先（1つずつ入力・変更用） -->
   <div id="step2" class="step">
     <h2 id="target-title">どなたに（どちらに）<br>ご用ですか？</h2>
     <input type="text" id="target" placeholder="例：山田花子 / 101号室 / 厨房">
@@ -63,37 +120,43 @@
     <button class="btn btn-gray" onclick="resetTargets()">選び直す</button>
   </div>
 
+  <!-- お名前 -->
   <div id="step3" class="step">
     <h2>あなたのお名前<br>（企業名）</h2>
     <input type="text" id="visitor" placeholder="例：山田太郎 / 株式会社〇〇">
     <button class="btn btn-mic" onclick="startMic('visitor', this)">🎙 声で入力</button>
     <p class="mic-msg" id="msg-visitor"></p>
-    <button class="btn" onclick="nextStep(4, 'visitor', document.getElementById('visitor').value)">次へ</button>
+    <button class="btn" onclick="visitorNext()">次へ</button>
   </div>
 
+  <!-- 続柄 -->
   <div id="step4" class="step">
     <h2>続柄</h2>
-    <button class="btn" onclick="nextStep(5, 'relation', '夫・妻')">夫・妻</button>
-    <button class="btn" onclick="nextStep(5, 'relation', '長男・長女')">長男・長女</button>
-    <button class="btn" onclick="nextStep(5, 'relation', 'その他')">その他</button>
+    <button class="btn" onclick="setRelation('夫・妻')">夫・妻</button>
+    <button class="btn" onclick="setRelation('長男・長女')">長男・長女</button>
+    <button class="btn" onclick="setRelation('孫')">孫</button>
+    <button class="btn" onclick="setRelation('その他')">その他</button>
   </div>
 
+  <!-- 電話番号（テンキー） -->
   <div id="step5" class="step">
     <h2>ご連絡先（電話番号）</h2>
-    <input type="tel" id="contact" placeholder="例：090-1234-5678">
-    <button class="btn btn-mic" onclick="startMic('contact', this)">🎙 声で入力</button>
+    <div class="display" id="disp-contact"></div>
+    <div class="keypad" id="pad-contact"></div>
     <p class="mic-msg" id="msg-contact"></p>
-    <button class="btn" onclick="nextStep(6, 'contact', document.getElementById('contact').value)">次へ</button>
+    <button class="btn" onclick="contactNext()">次へ</button>
   </div>
 
+  <!-- 体温（テンキー） -->
   <div id="step6" class="step">
     <h2>本日の体温</h2>
-    <input type="number" step="0.1" id="temp" placeholder="例：36.5">
-    <button class="btn btn-mic" onclick="startMic('temp', this)">🎙 声で入力</button>
-    <p class="mic-msg" id="msg-temp"></p>
-    <button class="btn" onclick="showConfirm()">確認へ</button>
+    <div class="display" id="disp-temp"></div>
+    <div class="keypad" id="pad-temp"></div>
+    <p class="mic-msg" id="msg-temp">数字を3つ押してください（例：3 → 6 → 5 で 36.5℃）</p>
+    <button class="btn" onclick="tempNext()">確認へ</button>
   </div>
 
+  <!-- 最終確認 -->
   <div id="step7" class="step">
     <h2>入力内容の確認</h2>
     <div class="summary">
@@ -119,45 +182,215 @@
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbzAtJkaCm4hv1csUcHDRsepx10mYQc68cLfEFseE3-GqlMLAIuS39z8mCc0kruODhW2/exec';
 
     let data = {};
-    let targets = [];   // 選んだ訪問先（複数OK）
+    let targets = [];       // 決まった面会先
+    let pending = [];       // 話したけれど、マスタで1人に決まらなかった名前
+    let voiceMode = false;  // まとめて話した場合は、変更後に確認画面へ戻る
 
-    function nextStep(nextId, key, value) {
-      if (key) data[key] = value;
-
-      if (nextId === 4 && data['purpose'] === '業者・医療') {
-        data['relation'] = '（なし）';
-        nextId = 5;
-      }
-
+    function showStep(id) {
       stopMic();
       document.querySelectorAll('.step').forEach(el => el.classList.remove('active'));
-      document.getElementById('step' + nextId).classList.add('active');
+      document.getElementById('step' + id).classList.add('active');
       window.scrollTo(0, 0);
     }
 
+    // ===== 用件 =====
+    function startVisit() {
+      data = { purpose: '面会' };
+      targets = []; pending = []; voiceMode = false;
+      document.getElementById('heard').innerText = '';
+      setMsg('voice', '');
+      showStep('Voice');
+    }
+
+    function startBusiness() {
+      data = { purpose: '業者・医療', relation: '（なし）' };
+      targets = []; pending = []; voiceMode = false;
+      resetTargetInput();
+      showStep(2);
+    }
+
+    function startManual() {
+      voiceMode = false;
+      targets = []; pending = [];
+      resetTargetInput();
+      showStep(2);
+    }
+
+    // ===== 話した文を「面会先・続柄・お名前」に分ける =====
+    const RELATIONS = [
+      '長男の嫁','次男の嫁','息子の嫁','長男の妻','義理の息子','義理の娘',
+      '長男','長女','次男','次女','三男','三女','息子','娘','孫','ひ孫',
+      '夫','妻','主人','旦那','嫁','婿','兄','弟','姉','妹','甥','姪',
+      'いとこ','従兄弟','従姉妹','親戚','友人','友達','知人','父','母'
+    ].sort((a, b) => b.length - a.length);
+
+    const SELF_END = /(です|と申します|といいます|と言います|でございます)/;
+
+    function cleanName(s) {
+      return String(s || '')
+        .replace(/^[のでに、,，]+/, '')
+        .replace(/[のでに、,，]+$/, '')
+        .replace(/(さん|様|さま|ちゃん)$/, '')
+        .trim();
+    }
+
+    function parseSentence(text) {
+      let t = String(text || '').replace(/[\s　]/g, '').replace(/[。．！!？?]/g, '、');
+      const KW = /(の|に|へ)?(面会|お見舞い|会いに)/;
+      const idx = t.search(KW);
+      if (idx < 0) return null;
+
+      const before = t.slice(0, idx);
+      let after = t.slice(idx).replace(KW, '');
+      after = after.replace(/^(に|で)?(来た|来ました|きた|きました|参りました|まいりました|伺いました|うかがいました|来ています|来てます)?[、,，]*/, '');
+
+      let targetPart, selfPart;
+      const se = before.search(SELF_END);
+      if (se >= 0) {
+        // 「長男の山田太郎です、山田花子の面会に来ました」の順
+        selfPart = before.slice(0, se);
+        targetPart = before.slice(se).replace(SELF_END, '');
+      } else {
+        // 「山田花子の面会に来た、長男の山田太郎です」の順
+        targetPart = before;
+        selfPart = after;
+      }
+      selfPart = selfPart.replace(/(です|と申します|といいます|と言います|でございます).*$/, '');
+      selfPart = selfPart.replace(/^[、,，]+|[、,，]+$/g, '');
+
+      let relation = '';
+      let visitor = selfPart;
+      for (const r of RELATIONS) {
+        if (selfPart.indexOf(r) === 0) {
+          relation = r;
+          visitor = selfPart.slice(r.length);
+          break;
+        }
+      }
+
+      return {
+        targetText: cleanName(targetPart),
+        relation: relation,
+        visitor: cleanName(visitor)
+      };
+    }
+
+    function handleSentence(text) {
+      document.getElementById('heard').innerText = '聞き取った言葉：「' + text + '」';
+      const p = parseSentence(text);
+      if (!p || (!p.targetText && !p.visitor)) {
+        setMsg('voice', 'うまく聞き取れませんでした。例のようにもう一度お話しください');
+        return;
+      }
+      setMsg('voice', '確認しています…');
+      resolveTargets(p.targetText).then(r => {
+        targets = r.resolved;
+        pending = r.unresolved;
+        data.relation = p.relation;
+        data.visitor = p.visitor;
+        voiceMode = true;
+        setMsg('voice', '');
+        showCheck();
+      });
+    }
+
+    function searchOne(q) {
+      return fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'search', q: q }) })
+        .then(res => res.json())
+        .then(res => (res.ok ? res.candidates : []))
+        .catch(() => []);
+    }
+
+    // 話した面会先をマスタで探す（1人に決まったものだけ確定）
+    async function resolveTargets(text) {
+      const resolved = [], unresolved = [];
+      if (!text) return { resolved, unresolved };
+
+      const whole = await searchOne(text);
+      if (whole.length === 1) return { resolved: [whole[0].value], unresolved };
+
+      const parts = text.split(/(?:さん|様|さま)?(?:と|、|,|，)/).map(cleanName).filter(s => s);
+      if (parts.length <= 1) return { resolved, unresolved: [text] };
+
+      for (const part of parts) {
+        const c = await searchOne(part);
+        if (c.length === 1) { if (resolved.indexOf(c[0].value) < 0) resolved.push(c[0].value); }
+        else unresolved.push(part);
+      }
+      return { resolved, unresolved };
+    }
+
+    // ===== 内容の確認（面会） =====
+    function showCheck() {
+      let t = targets.join('\n');
+      if (pending.length) t += (t ? '\n' : '') + '⚠ 「' + pending.join('」「') + '」';
+      document.getElementById('chk-target').innerText = t || '未入力';
+      document.getElementById('chk-relation').innerText = data.relation || '未入力';
+      document.getElementById('chk-visitor').innerText = data.visitor || '未入力';
+
+      const ok = document.getElementById('btn-check-ok');
+      if (pending.length) {
+        setMsg('check', '面会先を確認します。「変更」を押してお選びください');
+        ok.disabled = true;
+      } else if (!targets.length || !data.relation || !data.visitor) {
+        setMsg('check', '「未入力」の所の「変更」を押して入力してください');
+        ok.disabled = true;
+      } else {
+        setMsg('check', '');
+        ok.disabled = false;
+      }
+      showStep('Check');
+    }
+
+    function checkOk() {
+      data.target = targets.join('、');
+      showStep(5);
+    }
+
+    function editTarget() {
+      resetTargetInput();
+      if (pending.length) {
+        // 決まらなかった名前を入れた状態で候補を探す
+        document.getElementById('target').value = pending.shift();
+        if (targets.length) document.getElementById('btn-cancel-add').style.display = 'block';
+        showStep(2);
+        searchTarget();
+      } else {
+        targets = [];
+        showStep(2);
+      }
+    }
+
+    function editRelation() { showStep(4); }
+
+    function editVisitor() {
+      document.getElementById('visitor').value = data.visitor || '';
+      showStep(3);
+    }
+
     // ===== 訪問先の候補検索 =====
+    function resetTargetInput() {
+      document.getElementById('target').value = '';
+      document.getElementById('target-title').innerHTML = 'どなたに（どちらに）<br>ご用ですか？';
+      document.getElementById('btn-cancel-add').style.display = 'none';
+      setMsg('target', '');
+    }
+
     function searchTarget() {
       const q = document.getElementById('target').value.trim();
       if (!q) { setMsg('target', 'お名前か場所を入力してください'); return; }
       setMsg('target', '探しています…');
-
-      fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'search', q: q }) })
-        .then(res => res.json())
-        .then(res => {
-          setMsg('target', '');
-          showCandidates(q, res.ok ? res.candidates : []);
-        })
-        .catch(() => {
-          setMsg('target', '');
-          showCandidates(q, []);
-        });
+      searchOne(q).then(list => {
+        setMsg('target', '');
+        showCandidates(q, list);
+      });
     }
 
     function showCandidates(q, list) {
       const box = document.getElementById('cand-list');
       box.innerHTML = '';
       document.getElementById('cand-title').innerText =
-        list.length ? 'こちらでよろしいですか？' : '見つかりませんでした';
+        list.length ? 'こちらでよろしいですか？' : '「' + q + '」は見つかりませんでした';
 
       list.forEach(c => {
         const b = document.createElement('button');
@@ -171,17 +404,18 @@
       asis.innerText = '「' + q + '」のまま進む';
       asis.onclick = () => addTarget(q);
 
-      nextStep('Pick');
+      showStep('Pick');
     }
 
     function retryTarget() {
       document.getElementById('target').value = '';
-      nextStep(2);
+      showStep(2);
     }
 
-    // ===== 複数選択 =====
     function addTarget(value) {
       if (targets.indexOf(value) < 0) targets.push(value);
+      // まだ決まっていない名前があれば、続けてそれを選んでもらう
+      if (voiceMode && pending.length) { editTarget(); return; }
       showSelected();
     }
 
@@ -193,7 +427,7 @@
         p.innerText = '・' + t;
         list.appendChild(p);
       });
-      nextStep('More');
+      showStep('More');
     }
 
     function addMore() {
@@ -201,41 +435,113 @@
       document.getElementById('target-title').innerHTML = 'ほかにお会いになる方の<br>お名前をどうぞ';
       document.getElementById('btn-cancel-add').style.display = 'block';
       setMsg('target', '');
-      nextStep(2);
+      showStep(2);
     }
 
     function resetTargets() {
-      targets = [];
-      document.getElementById('target').value = '';
-      document.getElementById('target-title').innerHTML = 'どなたに（どちらに）<br>ご用ですか？';
-      document.getElementById('btn-cancel-add').style.display = 'none';
-      setMsg('target', '');
-      nextStep(2);
+      targets = []; pending = [];
+      resetTargetInput();
+      showStep(2);
     }
 
     function finishTargets() {
-      nextStep(3, 'target', targets.join('、'));
+      data.target = targets.join('、');
+      if (voiceMode) { showCheck(); return; }
+      document.getElementById('visitor').value = '';
+      showStep(3);
     }
 
-    function showConfirm() {
-      data['temp'] = document.getElementById('temp').value;
-      document.getElementById('res-purpose').innerText = data['purpose'];
-      document.getElementById('res-target').innerText = data['target'] || '未入力';
-      document.getElementById('res-visitor').innerText = data['visitor'] || '未入力';
+    // ===== お名前・続柄 =====
+    function visitorNext() {
+      data.visitor = document.getElementById('visitor').value.trim();
+      if (voiceMode) { showCheck(); return; }
+      if (data.purpose === '業者・医療') showStep(5);
+      else showStep(4);
+    }
 
-      if (data['purpose'] === '業者・医療') {
-        document.getElementById('wrap-relation').style.display = 'none';
-      } else {
-        document.getElementById('wrap-relation').style.display = 'block';
-        document.getElementById('res-relation').innerText = data['relation'] || '未入力';
+    function setRelation(v) {
+      data.relation = v;
+      if (voiceMode) { showCheck(); return; }
+      showStep(5);
+    }
+
+    // ===== テンキー =====
+    let phoneDigits = '';
+    let tempDigits = '';
+
+    function buildPad(id, onKey) {
+      const pad = document.getElementById(id);
+      ['1','2','3','4','5','6','7','8','9','消す','0','←'].forEach(k => {
+        const b = document.createElement('button');
+        b.className = 'key' + (k === '消す' || k === '←' ? ' key-sub' : '');
+        b.innerText = k;
+        b.onclick = () => onKey(k);
+        pad.appendChild(b);
+      });
+    }
+
+    function editDigits(cur, k, max) {
+      if (k === '消す') return '';
+      if (k === '←') return cur.slice(0, -1);
+      return cur.length < max ? cur + k : cur;
+    }
+
+    function formatPhone(d) {
+      if (d.length === 11) return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+      return d;
+    }
+
+    function formatTemp(d) {
+      if (d.length === 3) return d.slice(0, 2) + '.' + d.slice(2);
+      return d;
+    }
+
+    function renderPhone() {
+      document.getElementById('disp-contact').innerHTML =
+        phoneDigits ? formatPhone(phoneDigits) : '<span class="ph">例：09012345678</span>';
+    }
+
+    function renderTemp() {
+      document.getElementById('disp-temp').innerHTML =
+        tempDigits ? formatTemp(tempDigits) + ' ℃' : '<span class="ph">例：36.5 ℃</span>';
+    }
+
+    buildPad('pad-contact', k => { phoneDigits = editDigits(phoneDigits, k, 11); setMsg('contact', ''); renderPhone(); });
+    buildPad('pad-temp', k => { tempDigits = editDigits(tempDigits, k, 3); renderTemp(); });
+    renderPhone();
+    renderTemp();
+
+    function contactNext() {
+      if (phoneDigits.length < 10) {
+        setMsg('contact', '電話番号を最後まで入力してください');
+        return;
       }
-
-      document.getElementById('res-contact').innerText = data['contact'] || '未入力';
-      document.getElementById('res-temp').innerText = data['temp'] || '未入力';
-      nextStep(7);
+      data.contact = formatPhone(phoneDigits);
+      showStep(6);
     }
 
-    // GASへ送信
+    function tempNext() {
+      const v = Number(formatTemp(tempDigits));
+      if (tempDigits.length !== 3 || v < 34 || v > 42) {
+        setMsg('temp', '体温を確認してください（例：3 → 6 → 5 で 36.5℃）');
+        return;
+      }
+      data.temp = formatTemp(tempDigits);
+      showConfirm();
+    }
+
+    // ===== 最終確認・送信 =====
+    function showConfirm() {
+      document.getElementById('res-purpose').innerText = data.purpose;
+      document.getElementById('res-target').innerText = data.target || '未入力';
+      document.getElementById('res-visitor').innerText = data.visitor || '未入力';
+      document.getElementById('wrap-relation').style.display = data.purpose === '業者・医療' ? 'none' : 'block';
+      document.getElementById('res-relation').innerText = data.relation || '未入力';
+      document.getElementById('res-contact').innerText = data.contact || '未入力';
+      document.getElementById('res-temp').innerText = data.temp || '未入力';
+      showStep(7);
+    }
+
     function submitData() {
       const btn = document.getElementById('submitBtn');
       btn.innerText = '送信中...';
@@ -245,7 +551,7 @@
         .then(res => res.json())
         .then(res => {
           if (!res.ok) throw new Error(res.error || '保存に失敗しました');
-          nextStep(8);
+          showStep(8);
           setTimeout(() => location.reload(), 5000);
         })
         .catch(err => {
@@ -258,17 +564,17 @@
     // ===== 音声入力 =====
     let recognition = null;
     let micBtn = null;
-    const MIC_LABEL = '🎙 声で入力';
+    let micLabel = '';
 
-    function setMsg(inputId, text) {
-      const el = document.getElementById('msg-' + inputId);
+    function setMsg(id, text) {
+      const el = document.getElementById('msg-' + id);
       if (el) el.innerText = text;
     }
 
     function resetBtn() {
       if (micBtn) {
         micBtn.classList.remove('listening');
-        micBtn.innerText = MIC_LABEL;
+        micBtn.innerText = micLabel;
       }
       micBtn = null;
     }
@@ -281,22 +587,7 @@
       resetBtn();
     }
 
-    // 体温：「36度5分」「36.5」「三十六度五分」などを 36.5 に変換
-    function toTemp(text) {
-      const kanji = { '〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9 };
-      text = text.replace(/([一二三四五六七八九]?)十([一二三四五六七八九]?)/g, function(_, a, b) {
-        return String((a ? kanji[a] : 1) * 10 + (b ? kanji[b] : 0));
-      });
-      text = text.replace(/[〇零一二三四五六七八九]/g, c => kanji[c]);
-      text = text.replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
-      const m = text.match(/(\d{2})\s*(?:度|\.|点)?\s*(\d)?/);
-      if (!m) return '';
-      return m[2] ? m[1] + '.' + m[2] : m[1];
-    }
-
     function startMic(inputId, btn) {
-      const input = document.getElementById(inputId);
-
       if (recognition) { stopMic(); setMsg(inputId, ''); return; }
 
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -311,6 +602,7 @@
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
       micBtn = btn;
+      micLabel = btn.innerText;
 
       recognition.onstart = function() {
         btn.classList.add('listening');
@@ -319,17 +611,9 @@
       };
 
       recognition.onresult = function(event) {
-        let text = event.results[0][0].transcript;
-        if (inputId === 'temp') {
-          text = toTemp(text);
-          if (!text) { setMsg(inputId, 'うまく聞き取れませんでした。もう一度どうぞ（例：「さんじゅうろくてんご」）'); return; }
-        } else if (inputId === 'contact') {
-          text = text.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
-                     .replace(/[^0-9\-]/g, '');
-        }
-        input.value = text;
-
-        // 訪問先は、話し終わったら自動で候補を探す
+        const text = event.results[0][0].transcript;
+        if (inputId === 'voice') { handleSentence(text); return; }
+        document.getElementById(inputId).value = text;
         if (inputId === 'target') searchTarget();
       };
 
