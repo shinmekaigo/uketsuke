@@ -73,12 +73,12 @@
     <button class="btn" onclick="startBusiness()">🏢 業者・医療関係</button>
   </div>
 
-  <!-- 面会：まとめて話す -->
+  <!-- まとめて話す（面会・業者共通） -->
   <div id="stepVoice" class="step">
     <h2>マイクを押して<br>このようにお話しください</h2>
     <div class="example">
       <small>例</small>
-      「<b>山田花子</b>の面会に来た、<br><b>長男</b>の<b>山田太郎</b>です」
+      <span id="voice-example"></span>
     </div>
     <button class="btn btn-mic btn-big-mic" onclick="startMic('voice', this)">🎙 話す</button>
     <p class="heard" id="heard"></p>
@@ -86,24 +86,37 @@
     <button class="btn btn-link" onclick="startManual()">うまく話せない方は、1つずつ入力</button>
   </div>
 
-  <!-- 面会：内容の確認 -->
+  <!-- 内容の確認 -->
   <div id="stepCheck" class="step">
     <h2>この内容でよろしいですか？</h2>
     <div class="check-row">
-      <div><div class="label">面会先</div><div class="value" id="chk-target"></div></div>
+      <div><div class="label" id="label-target">面会先</div><div class="value" id="chk-target"></div></div>
       <button class="btn-edit" onclick="editTarget()">変更</button>
     </div>
-    <div class="check-row">
+    <div class="check-row" id="row-relation">
       <div><div class="label">続柄</div><div class="value" id="chk-relation"></div></div>
       <button class="btn-edit" onclick="editRelation()">変更</button>
     </div>
+    <div class="check-row" id="row-company">
+      <div><div class="label">会社名</div><div class="value" id="chk-company"></div></div>
+      <button class="btn-edit" onclick="openEdit('company')">変更</button>
+    </div>
     <div class="check-row">
       <div><div class="label">お名前</div><div class="value" id="chk-visitor"></div></div>
-      <button class="btn-edit" onclick="editVisitor()">変更</button>
+      <button class="btn-edit" onclick="openEdit('name')">変更</button>
     </div>
     <p class="mic-msg" id="msg-check"></p>
     <button class="btn" id="btn-check-ok" onclick="checkOk()">はい、次へ</button>
-    <button class="btn btn-gray" onclick="startVisit()">もう一度話す</button>
+    <button class="btn btn-gray" onclick="openVoice()">もう一度話す</button>
+  </div>
+
+  <!-- 確認画面から1項目だけ直す -->
+  <div id="stepEdit" class="step">
+    <h2 id="edit-title">お名前</h2>
+    <input type="text" id="edit" placeholder="">
+    <button class="btn btn-mic" onclick="startMic('edit', this)">🎙 声で入力</button>
+    <p class="mic-msg" id="msg-edit"></p>
+    <button class="btn" onclick="saveEdit()">決定</button>
   </div>
 
   <!-- 訪問先（1つずつ入力・変更用） -->
@@ -137,7 +150,7 @@
   <!-- お名前 -->
   <div id="step3" class="step">
     <h2>あなたのお名前<br>（企業名）</h2>
-    <input type="text" id="visitor" placeholder="例：山田太郎 / 株式会社〇〇">
+    <input type="text" id="visitor" placeholder="例：山田太郎 / 株式会社〇〇 田中">
     <button class="btn btn-mic" onclick="startMic('visitor', this)">🎙 声で入力</button>
     <p class="mic-msg" id="msg-visitor"></p>
     <button class="btn" onclick="visitorNext()">次へ</button>
@@ -192,7 +205,7 @@
     // ★GASのWebアプリURL（/exec で終わるもの）
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbzAtJkaCm4hv1csUcHDRsepx10mYQc68cLfEFseE3-GqlMLAIuS39z8mCc0kruODhW2/exec';
 
-    // ===== 面会者の名前をひらがなにする =====
+    // ===== 名前・会社名をひらがなにする =====
     // 辞書の準備は重いので、画面とは別の場所（ワーカー）で動かす。
     // こうすると準備中でもボタンが固まらない。
     const KUROMOJI_URL = 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js';
@@ -261,12 +274,18 @@
       });
     }
 
+    // 「株式会社山田商事 田中」のように空白で区切られていれば、区切りを残して変換
+    function toHiraganaKeepSpaces(text) {
+      const parts = String(text || '').trim().split(/[\s　]+/).filter(s => s);
+      return Promise.all(parts.map(toHiraganaName)).then(a => a.join('　'));
+    }
+
     // 画面を開いたら、裏で辞書の準備を始めておく（画面は固まらない）
     setTimeout(getKanaWorker, 500);
 
     let data = {};
-    let targets = [];       // 決まった面会先
-    let pending = [];       // 話したけれど、マスタで1人に決まらなかった名前
+    let targets = [];       // 決まった訪問先
+    let pending = [];       // 話したけれど、マスタで1つに決まらなかった名前
     let voiceMode = false;  // まとめて話した場合は、変更後に確認画面へ戻る
 
     function showStep(id) {
@@ -277,20 +296,32 @@
     }
 
     // ===== 用件 =====
-    function startVisit() {
-      data = { purpose: '面会' };
+    const EXAMPLES = {
+      '面会':       '「<b>山田花子</b>の面会に来た、<br><b>長男</b>の<b>山田太郎</b>です」',
+      '業者・医療': '「<b>厨房</b>に来た、<br><b>株式会社〇〇</b>の<b>田中</b>です」'
+    };
+
+    function openVoice() {
+      // 用件だけ残して、入力内容を空にする
+      data = data.purpose === '業者・医療' ? { purpose: '業者・医療', relation: '（なし）' } : { purpose: '面会' };
       targets = []; pending = []; voiceMode = false;
+      document.getElementById('voice-example').innerHTML = EXAMPLES[data.purpose];
       document.getElementById('heard').innerText = '';
       setMsg('voice', '');
       showStep('Voice');
     }
 
+    function startVisit() {
+      data = { purpose: '面会' };
+      openVoice();
+    }
+
     function startBusiness() {
       data = { purpose: '業者・医療', relation: '（なし）' };
-      targets = []; pending = []; voiceMode = false;
-      resetTargetInput();
-      showStep(2);
+      openVoice();
     }
+
+    function isBusiness() { return data.purpose === '業者・医療'; }
 
     function startManual() {
       voiceMode = false;
@@ -299,7 +330,7 @@
       showStep(2);
     }
 
-    // ===== 話した文を「面会先・続柄・お名前」に分ける =====
+    // ===== 面会：話した文を「面会先・続柄・お名前」に分ける =====
     // 話した言葉の中から見つける続柄（長い言葉から順に探す）
     const RELATIONS = [
       '長男の嫁','次男の嫁','三男の嫁','息子の嫁','長女の婿','次女の婿','娘の婿','長男の妻','義理の息子','義理の娘',
@@ -370,8 +401,64 @@
       };
     }
 
+    // ===== 業者：話した文を「訪問先・会社名・お名前」に分ける =====
+    const VISIT_VERB = /(に|で)?(来た|来ました|きた|きました|参りました|まいりました|伺いました|うかがいました|来ています|来てます|来ております)/;
+    const BIZ_PURPOSE = /(?:に|へ|の)?(?:納品|配達|点検|修理|工事|打ち合わせ|打合せ|面談|往診|診察|訪問診療|訪問|お届け|届け|回収|集金|営業|ご挨拶|挨拶|用事|用件|用)(?:があって|があり|で|が|に)?$/;
+
+    function parseBusiness(text) {
+      let t = String(text || '').replace(/[\s　]/g, '').replace(/[。．！!？?]/g, '、');
+      const se = t.search(SELF_END);
+      const vm = t.match(VISIT_VERB);
+      const vi = vm ? vm.index : -1;
+      let self = '', tgt = '';
+      if (se >= 0 && (vi < 0 || se < vi)) {
+        // 「株式会社〇〇の田中です、厨房に来ました」の順
+        self = t.slice(0, se);
+        tgt = t.slice(se).replace(SELF_END, '');
+        const v2 = tgt.search(VISIT_VERB);
+        if (v2 >= 0) tgt = tgt.slice(0, v2);
+      } else if (vi >= 0) {
+        // 「厨房に来た、株式会社〇〇の田中です」の順
+        tgt = t.slice(0, vi);
+        self = t.slice(vi + vm[0].length);
+      } else {
+        return null;
+      }
+      self = self.replace(/(です|と申します|といいます|と言います|でございます).*$/, '')
+                 .replace(/^[、,，]+|[、,，]+$/g, '')
+                 .replace(/^(私は|わたしは|わたくしは|わたくし|私)/, '');
+      tgt = tgt.replace(/^[、,，]+|[、,，]+$/g, '').replace(BIZ_PURPOSE, '').replace(/(に|へ)$/, '');
+
+      // 会社名と名前は最後の「の」で分ける（「〇〇商事の田中」）
+      let company = '', name = self;
+      const k = self.lastIndexOf('の');
+      if (k > 0 && k < self.length - 1) { company = self.slice(0, k); name = self.slice(k + 1); }
+
+      return { targetText: cleanName(tgt), company: cleanName(company), name: cleanName(name) };
+    }
+
     function handleSentence(text) {
       document.getElementById('heard').innerText = '聞き取った言葉：「' + text + '」';
+      if (isBusiness()) {
+        const b = parseBusiness(text);
+        if (!b || (!b.targetText && !b.name)) {
+          setMsg('voice', 'うまく聞き取れませんでした。例のようにもう一度お話しください');
+          return;
+        }
+        setMsg('voice', '確認しています…');
+        Promise.all([resolveTargets(b.targetText), toHiraganaName(b.company), toHiraganaName(b.name)])
+          .then(([r, company, name]) => {
+            targets = r.resolved;     // 訪問先は訪問先マスタの表記
+            pending = r.unresolved;
+            data.company = company;   // 会社名はひらがな
+            data.name = name;         // 名前はひらがな
+            voiceMode = true;
+            setMsg('voice', '');
+            showCheck();
+          });
+        return;
+      }
+
       const p = parseSentence(text);
       if (!p || (!p.targetText && !p.visitor)) {
         setMsg('voice', 'うまく聞き取れませんでした。例のようにもう一度お話しください');
@@ -382,7 +469,7 @@
         targets = r.resolved;     // 入居者名は訪問先マスタの表記
         pending = r.unresolved;
         data.relation = p.relation;
-        data.visitor = kana;      // 面会者の名前はひらがな
+        data.name = kana;         // 面会者の名前はひらがな
         voiceMode = true;
         setMsg('voice', '');
         showCheck();
@@ -396,7 +483,7 @@
         .catch(() => []);
     }
 
-    // 話した面会先をマスタで探す（1人に決まったものだけ確定）
+    // 話した訪問先をマスタで探す（1つに決まったものだけ確定）
     async function resolveTargets(text) {
       const resolved = [], unresolved = [];
       if (!text) return { resolved, unresolved };
@@ -415,19 +502,24 @@
       return { resolved, unresolved };
     }
 
-    // ===== 内容の確認（面会） =====
+    // ===== 内容の確認 =====
     function showCheck() {
       let t = targets.join('\n');
       if (pending.length) t += (t ? '\n' : '') + '⚠ 「' + pending.join('」「') + '」';
+      const biz = isBusiness();
+      document.getElementById('label-target').innerText = biz ? '訪問先' : '面会先';
+      document.getElementById('row-relation').style.display = biz ? 'none' : 'flex';
+      document.getElementById('row-company').style.display = biz ? 'flex' : 'none';
       document.getElementById('chk-target').innerText = t || '未入力';
       document.getElementById('chk-relation').innerText = data.relation || '未入力';
-      document.getElementById('chk-visitor').innerText = data.visitor || '未入力';
+      document.getElementById('chk-company').innerText = data.company || '（なし）';
+      document.getElementById('chk-visitor').innerText = data.name || '未入力';
 
       const ok = document.getElementById('btn-check-ok');
       if (pending.length) {
-        setMsg('check', '面会先を確認します。「変更」を押してお選びください');
+        setMsg('check', (biz ? '訪問先' : '面会先') + 'を確認します。「変更」を押してお選びください');
         ok.disabled = true;
-      } else if (!targets.length || !data.relation || !data.visitor) {
+      } else if (!targets.length || !data.relation || !data.name) {
         setMsg('check', '「未入力」の所の「変更」を押して入力してください');
         ok.disabled = true;
       } else {
@@ -439,6 +531,8 @@
 
     function checkOk() {
       data.target = targets.join('、');
+      // 記録用の「お名前・企業名」（業者は「会社名　名前」）
+      data.visitor = (isBusiness() && data.company) ? data.company + '　' + data.name : data.name;
       showStep(5);
     }
 
@@ -458,9 +552,22 @@
 
     function editRelation() { showStep(4); }
 
-    function editVisitor() {
-      document.getElementById('visitor').value = data.visitor || '';
-      showStep(3);
+    // 確認画面から「会社名」か「お名前」だけ直す
+    let editField = '';
+    function openEdit(field) {
+      editField = field;
+      document.getElementById('edit-title').innerText = field === 'company' ? '会社名' : 'お名前';
+      document.getElementById('edit').placeholder = field === 'company' ? '例：株式会社〇〇' : '例：山田太郎';
+      document.getElementById('edit').value = data[field] || '';
+      setMsg('edit', '');
+      showStep('Edit');
+    }
+
+    async function saveEdit() {
+      setMsg('edit', '確認しています…');
+      data[editField] = await toHiraganaKeepSpaces(document.getElementById('edit').value);
+      setMsg('edit', '');
+      showCheck();
     }
 
     // ===== 訪問先の候補検索 =====
@@ -546,19 +653,13 @@
       showStep(3);
     }
 
-    // ===== お名前・続柄 =====
+    // ===== お名前・続柄（1つずつ入力） =====
     async function visitorNext() {
-      const v = document.getElementById('visitor').value.trim();
-      if (data.purpose === '面会') {
-        // 面会の方の名前はひらがなにそろえる（業者の会社名はそのまま）
-        setMsg('visitor', '確認しています…');
-        data.visitor = await toHiraganaName(v);
-        setMsg('visitor', '');
-      } else {
-        data.visitor = v;
-      }
-      if (voiceMode) { showCheck(); return; }
-      if (data.purpose === '業者・医療') showStep(5);
+      // 名前・会社名はひらがなにそろえる
+      setMsg('visitor', '確認しています…');
+      data.visitor = await toHiraganaKeepSpaces(document.getElementById('visitor').value);
+      setMsg('visitor', '');
+      if (isBusiness()) showStep(5);
       else showStep(4);
     }
 
@@ -647,7 +748,7 @@
       document.getElementById('res-purpose').innerText = data.purpose;
       document.getElementById('res-target').innerText = data.target || '未入力';
       document.getElementById('res-visitor').innerText = data.visitor || '未入力';
-      document.getElementById('wrap-relation').style.display = data.purpose === '業者・医療' ? 'none' : 'block';
+      document.getElementById('wrap-relation').style.display = isBusiness() ? 'none' : 'block';
       document.getElementById('res-relation').innerText = data.relation || '未入力';
       document.getElementById('res-contact').innerText = data.contact || '未入力';
       document.getElementById('res-temp').innerText = data.temp || '未入力';
@@ -659,8 +760,8 @@
       data = {}; targets = []; pending = []; voiceMode = false;
       phoneDigits = ''; tempDigits = '';
       renderPhone(); renderTemp();
-      ['target', 'visitor'].forEach(id => document.getElementById(id).value = '');
-      ['voice', 'check', 'target', 'visitor', 'contact'].forEach(id => setMsg(id, ''));
+      ['target', 'visitor', 'edit'].forEach(id => document.getElementById(id).value = '');
+      ['voice', 'check', 'target', 'visitor', 'contact', 'edit'].forEach(id => setMsg(id, ''));
       setMsg('temp', '数字を3つ押してください（例：3 → 6 → 5 で 36.5℃）');
       document.getElementById('heard').innerText = '';
       const btn = document.getElementById('submitBtn');
