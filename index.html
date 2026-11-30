@@ -179,39 +179,81 @@
     <p>※5秒後に自動で最初の画面に戻ります</p>
   </div>
 
-  <!-- 漢字→読みがな変換用の辞書（kuromoji） -->
-  <script src="https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js"></script>
-
   <script>
     // ★GASのWebアプリURL（/exec で終わるもの）
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbzAtJkaCm4hv1csUcHDRsepx10mYQc68cLfEFseE3-GqlMLAIuS39z8mCc0kruODhW2/exec';
 
     // ===== 面会者の名前をひらがなにする =====
+    // 辞書の準備は重いので、画面とは別の場所（ワーカー）で動かす。
+    // こうすると準備中でもボタンが固まらない。
+    const KUROMOJI_URL = 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js';
     const DIC_PATH = 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/';
 
-    // 画面を開いたときに辞書の準備を始めておく（最初の1回だけ数秒かかる）
-    const tokenizerPromise = new Promise(resolve => {
-      if (!window.kuromoji) { resolve(null); return; }
+    const WORKER_SRC = `
+      let tk = null;
+      let ready;
       try {
-        kuromoji.builder({ dicPath: DIC_PATH }).build((err, t) => resolve(err ? null : t));
-      } catch (e) { resolve(null); }
-    });
+        importScripts('${KUROMOJI_URL}');
+        ready = new Promise(res => {
+          kuromoji.builder({ dicPath: '${DIC_PATH}' }).build((err, t) => { tk = err ? null : t; res(); });
+        });
+      } catch (e) {
+        ready = Promise.resolve();
+      }
+      onmessage = async e => {
+        await ready;
+        const { id, text } = e.data;
+        let out = null;
+        try {
+          if (tk) out = tk.tokenize(text).map(t => (t.reading && t.reading !== '*') ? t.reading : t.surface_form).join('');
+        } catch (err) { out = null; }
+        postMessage({ id, out });
+      };
+    `;
+
+    let kanaWorker = null;   // null=まだ作っていない / false=使えない
+    let kanaReqId = 0;
+    const kanaWaiting = {};
+
+    function getKanaWorker() {
+      if (kanaWorker !== null) return kanaWorker;
+      try {
+        const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' }));
+        kanaWorker = new Worker(url);
+        kanaWorker.onmessage = e => {
+          const cb = kanaWaiting[e.data.id];
+          if (cb) { delete kanaWaiting[e.data.id]; cb(e.data.out); }
+        };
+        kanaWorker.onerror = () => {
+          Object.keys(kanaWaiting).forEach(k => { kanaWaiting[k](null); delete kanaWaiting[k]; });
+          kanaWorker = false;
+        };
+      } catch (e) {
+        kanaWorker = false;
+      }
+      return kanaWorker;
+    }
 
     function kataToHira(s) {
       return String(s || '').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
     }
 
     // 「山田太郎」→「やまだたろう」（辞書が使えないときはそのまま返す）
-    async function toHiraganaName(text) {
+    function toHiraganaName(text) {
       text = String(text || '').replace(/[\s　]/g, '');
-      if (!text) return '';
-      const timeout = new Promise(r => setTimeout(() => r(null), 10000));
-      const tk = await Promise.race([tokenizerPromise, timeout]);
-      if (!tk) return text;
-      return tk.tokenize(text).map(t =>
-        (t.reading && t.reading !== '*') ? kataToHira(t.reading) : kataToHira(t.surface_form)
-      ).join('');
+      if (!text) return Promise.resolve('');
+      const w = getKanaWorker();
+      if (!w) return Promise.resolve(text);
+      return new Promise(resolve => {
+        const id = ++kanaReqId;
+        const timer = setTimeout(() => { delete kanaWaiting[id]; resolve(text); }, 15000);
+        kanaWaiting[id] = out => { clearTimeout(timer); resolve(out ? kataToHira(out) : text); };
+        w.postMessage({ id, text });
+      });
     }
+
+    // 画面を開いたら、裏で辞書の準備を始めておく（画面は固まらない）
+    setTimeout(getKanaWorker, 500);
 
     let data = {};
     let targets = [];       // 決まった面会先
