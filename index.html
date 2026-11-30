@@ -70,7 +70,7 @@
   <div id="step1" class="step active">
     <h2>ご用件をお選びください</h2>
     <button class="btn" onclick="startVisit()">👥 面会（ご家族など）</button>
-    <button class="btn" onclick="startBusiness()">🏢 業者・医療関係</button>
+    <button class="btn" onclick="startBusiness()">🏢 業者・医療・面接・見学</button>
   </div>
 
   <!-- まとめて話す（面会・業者共通） -->
@@ -98,7 +98,7 @@
       <button class="btn-edit" onclick="editRelation()">変更</button>
     </div>
     <div class="check-row" id="row-company">
-      <div><div class="label">会社名</div><div class="value" id="chk-company"></div></div>
+      <div><div class="label" id="label-company">会社名</div><div class="value" id="chk-company"></div></div>
       <button class="btn-edit" onclick="openEdit('company')">変更</button>
     </div>
     <div class="check-row">
@@ -299,7 +299,16 @@
     const EXAMPLES = {
       '面会':       '「<b>山田花子</b>の面会に来た、<br><b>長男</b>の<b>山田太郎</b>です」',
       '業者・医療': '「<b>厨房</b>に来た、<br><b>株式会社〇〇</b>の<b>田中</b>です」'
+                  + '<small style="margin-top:14px">面接・見学の方は<br>「<b>面接</b>に来た、<b>山田太郎</b>です」</small>'
     };
+
+    // 面接・見学など（訪問先マスタで探さず、そのまま用件として記録する）
+    const KIND_WORDS = /(面接|会社見学|施設見学|職場見学|見学|説明会|インターンシップ|インターン|実習)/;
+    function detectKind(text) {
+      const m = String(text || '').match(KIND_WORDS);
+      if (!m) return '';
+      return /見学/.test(m[1]) ? '見学' : (/インターン/.test(m[1]) ? 'インターン' : m[1]);
+    }
 
     function openVoice() {
       // 用件だけ残して、入力内容を空にする
@@ -446,7 +455,11 @@
           return;
         }
         setMsg('voice', '確認しています…');
-        Promise.all([resolveTargets(b.targetText), toHiraganaName(b.company), toHiraganaName(b.name)])
+        data.kind = detectKind(text);
+        const targetJob = data.kind
+          ? Promise.resolve({ resolved: [data.kind], unresolved: [] })   // 面接・見学はそのまま
+          : resolveTargets(b.targetText);
+        Promise.all([targetJob, toHiraganaName(b.company), toHiraganaName(b.name)])
           .then(([r, company, name]) => {
             targets = r.resolved;     // 訪問先は訪問先マスタの表記
             pending = r.unresolved;
@@ -507,12 +520,13 @@
       let t = targets.join('\n');
       if (pending.length) t += (t ? '\n' : '') + '⚠ 「' + pending.join('」「') + '」';
       const biz = isBusiness();
-      document.getElementById('label-target').innerText = biz ? '訪問先' : '面会先';
+      document.getElementById('label-target').innerText = !biz ? '面会先' : (data.kind ? 'ご用件' : '訪問先');
       document.getElementById('row-relation').style.display = biz ? 'none' : 'flex';
       document.getElementById('row-company').style.display = biz ? 'flex' : 'none';
       document.getElementById('chk-target').innerText = t || '未入力';
       document.getElementById('chk-relation').innerText = data.relation || '未入力';
       document.getElementById('chk-company').innerText = data.company || '（なし）';
+      document.getElementById('label-company').innerText = data.kind ? '学校・会社名' : '会社名';
       document.getElementById('chk-visitor').innerText = data.name || '未入力';
 
       const ok = document.getElementById('btn-check-ok');
@@ -537,6 +551,7 @@
     }
 
     function editTarget() {
+      data.kind = '';
       resetTargetInput();
       if (pending.length) {
         // 決まらなかった名前を入れた状態で候補を探す
@@ -744,8 +759,14 @@
     }
 
     // ===== 最終確認・送信 =====
+    // 記録する用件（業者の中で面接・見学ならそちら）
+    function purposeLabel() {
+      if (!isBusiness()) return data.purpose;
+      return data.kind || detectKind(data.target) || data.purpose;
+    }
+
     function showConfirm() {
-      document.getElementById('res-purpose').innerText = data.purpose;
+      document.getElementById('res-purpose').innerText = purposeLabel();
       document.getElementById('res-target').innerText = data.target || '未入力';
       document.getElementById('res-visitor').innerText = data.visitor || '未入力';
       document.getElementById('wrap-relation').style.display = isBusiness() ? 'none' : 'block';
@@ -775,7 +796,8 @@
       btn.innerText = '送信中...';
       btn.disabled = true;
 
-      fetch(GAS_URL, { method: 'POST', body: JSON.stringify(data) })
+      const sendData = Object.assign({}, data, { purpose: purposeLabel() });
+      fetch(GAS_URL, { method: 'POST', body: JSON.stringify(sendData) })
         .then(res => res.json())
         .then(res => {
           if (!res.ok) throw new Error(res.error || '保存に失敗しました');
