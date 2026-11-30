@@ -168,7 +168,7 @@
       <p><strong>体温：</strong> <span id="res-temp"></span> 度</p>
     </div>
     <button class="btn" id="submitBtn" style="background-color:#4CAF50;" onclick="submitData()">送信する</button>
-    <button class="btn btn-gray" onclick="location.reload()">最初から</button>
+    <button class="btn btn-gray" onclick="resetAll()">最初から</button>
   </div>
 
   <div id="step8" class="step">
@@ -177,9 +177,39 @@
     <p>※5秒後に自動で最初の画面に戻ります</p>
   </div>
 
+  <!-- 漢字→読みがな変換用の辞書（kuromoji） -->
+  <script src="https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js"></script>
+
   <script>
     // ★GASのWebアプリURL（/exec で終わるもの）
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbzAtJkaCm4hv1csUcHDRsepx10mYQc68cLfEFseE3-GqlMLAIuS39z8mCc0kruODhW2/exec';
+
+    // ===== 面会者の名前をひらがなにする =====
+    const DIC_PATH = 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/';
+
+    // 画面を開いたときに辞書の準備を始めておく（最初の1回だけ数秒かかる）
+    const tokenizerPromise = new Promise(resolve => {
+      if (!window.kuromoji) { resolve(null); return; }
+      try {
+        kuromoji.builder({ dicPath: DIC_PATH }).build((err, t) => resolve(err ? null : t));
+      } catch (e) { resolve(null); }
+    });
+
+    function kataToHira(s) {
+      return String(s || '').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+    }
+
+    // 「山田太郎」→「やまだたろう」（辞書が使えないときはそのまま返す）
+    async function toHiraganaName(text) {
+      text = String(text || '').replace(/[\s　]/g, '');
+      if (!text) return '';
+      const timeout = new Promise(r => setTimeout(() => r(null), 10000));
+      const tk = await Promise.race([tokenizerPromise, timeout]);
+      if (!tk) return text;
+      return tk.tokenize(text).map(t =>
+        (t.reading && t.reading !== '*') ? kataToHira(t.reading) : kataToHira(t.surface_form)
+      ).join('');
+    }
 
     let data = {};
     let targets = [];       // 決まった面会先
@@ -283,11 +313,11 @@
         return;
       }
       setMsg('voice', '確認しています…');
-      resolveTargets(p.targetText).then(r => {
-        targets = r.resolved;
+      Promise.all([resolveTargets(p.targetText), toHiraganaName(p.visitor)]).then(([r, kana]) => {
+        targets = r.resolved;     // 入居者名は訪問先マスタの表記
         pending = r.unresolved;
         data.relation = p.relation;
-        data.visitor = p.visitor;
+        data.visitor = kana;      // 面会者の名前はひらがな
         voiceMode = true;
         setMsg('voice', '');
         showCheck();
@@ -452,8 +482,16 @@
     }
 
     // ===== お名前・続柄 =====
-    function visitorNext() {
-      data.visitor = document.getElementById('visitor').value.trim();
+    async function visitorNext() {
+      const v = document.getElementById('visitor').value.trim();
+      if (data.purpose === '面会') {
+        // 面会の方の名前はひらがなにそろえる（業者の会社名はそのまま）
+        setMsg('visitor', '確認しています…');
+        data.visitor = await toHiraganaName(v);
+        setMsg('visitor', '');
+      } else {
+        data.visitor = v;
+      }
       if (voiceMode) { showCheck(); return; }
       if (data.purpose === '業者・医療') showStep(5);
       else showStep(4);
@@ -542,6 +580,21 @@
       showStep(7);
     }
 
+    // 最初の画面に戻す（読み込み直さないので、辞書の準備をやり直さずに済む）
+    function resetAll() {
+      data = {}; targets = []; pending = []; voiceMode = false;
+      phoneDigits = ''; tempDigits = '';
+      renderPhone(); renderTemp();
+      ['target', 'visitor'].forEach(id => document.getElementById(id).value = '');
+      ['voice', 'check', 'target', 'visitor', 'contact'].forEach(id => setMsg(id, ''));
+      setMsg('temp', '数字を3つ押してください（例：3 → 6 → 5 で 36.5℃）');
+      document.getElementById('heard').innerText = '';
+      const btn = document.getElementById('submitBtn');
+      btn.innerText = '送信する';
+      btn.disabled = false;
+      showStep(1);
+    }
+
     function submitData() {
       const btn = document.getElementById('submitBtn');
       btn.innerText = '送信中...';
@@ -552,7 +605,7 @@
         .then(res => {
           if (!res.ok) throw new Error(res.error || '保存に失敗しました');
           showStep(8);
-          setTimeout(() => location.reload(), 5000);
+          setTimeout(resetAll, 5000);
         })
         .catch(err => {
           alert('エラーが発生しました: ' + err.message);
