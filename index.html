@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>シンメー様 受付</title>
   <!-- エラーが起きたら画面の上に赤い帯で表示する（原因調査用） -->
@@ -15,6 +15,9 @@
     };
   </script>
   <style>
+    /* ダブルタップで拡大しない・長押しで文字が選択されない */
+    html, body, button, div { touch-action: manipulation; }
+    * { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     body { font-family: sans-serif; background-color: #FFF3E0; text-align: center; margin: 0; padding: 24px 16px; color: #333; font-size: 24px; }
     .step { display: none; background: white; padding: 40px 30px; border-radius: 24px; box-shadow: 0 6px 16px rgba(0,0,0,0.12); max-width: 820px; margin: 0 auto; }
     .active { display: block; }
@@ -89,7 +92,7 @@
     <div class="kana-func" id="kana-func"></div>
     <p class="msg" id="msg-kana"></p>
     <div class="row-btns">
-      <button class="btn btn-gray" id="kana-back" onclick="kanaBack()">戻る</button>
+      <button class="btn btn-gray" id="kana-back" onclick="kanaBack()">← 戻る</button>
       <button class="btn" id="kana-skip" style="display:none; background:#FFB74D;" onclick="kanaSkip()">なし</button>
       <button class="btn" onclick="kanaDone()">決定</button>
     </div>
@@ -100,7 +103,7 @@
     <h2>どちらにご用ですか？</h2>
     <div class="grid2" id="place-grid"></div>
     <button class="btn btn-add" onclick="placeOther()">その他（入居者様・ほかの場所）</button>
-    <button class="btn btn-gray" onclick="resetAll()">最初に戻る</button>
+    <button class="btn btn-gray" onclick="resetAll()">← 戻る</button>
   </div>
 
   <!-- 候補から選ぶ -->
@@ -108,7 +111,7 @@
     <h2 id="cand-title">こちらでよろしいですか？</h2>
     <div id="cand-list"></div>
     <button class="btn btn-gray" id="btn-asis">入力したまま進む</button>
-    <button class="btn btn-gray" onclick="askTarget(lastQuery)">入力し直す</button>
+    <button class="btn btn-gray" onclick="askTarget(lastQuery)">← 戻る（入力し直す）</button>
   </div>
 
   <!-- 面会：ほかにも会う人がいるか -->
@@ -120,31 +123,54 @@
     </div>
     <button class="btn btn-add" onclick="askTarget('')">＋ ほかの方も追加する</button>
     <button class="btn" onclick="finishTargets()">次へ進む</button>
-    <button class="btn btn-gray" onclick="targets = []; askTarget('')">選び直す</button>
+    <div class="row-btns">
+      <button class="btn btn-gray" onclick="backFromMore()">← 戻る</button>
+      <button class="btn btn-gray" onclick="targets = []; askTarget('')">全部選び直す</button>
+    </div>
   </div>
 
   <!-- 続柄 -->
   <div id="stepRelation" class="step">
-    <h2>続柄をお選びください</h2>
+    <h2 id="rel-title">続柄をお選びください</h2>
     <div class="grid4" id="rel-grid"></div>
+    <button class="btn btn-gray" onclick="relationBack()">← 戻る</button>
+  </div>
+
+  <!-- 一緒に来た方がいるか -->
+  <div id="stepPeople" class="step">
+    <h2>ほかにご一緒の方は<br>いらっしゃいますか？</h2>
+    <div class="selected-box">
+      <div class="selected-label">来訪される方</div>
+      <div id="people-list"></div>
+    </div>
+    <button class="btn btn-add" onclick="startPerson()">＋ ご一緒の方を追加する</button>
+    <button class="btn" onclick="showPhone()">次へ進む</button>
+    <button class="btn btn-gray" onclick="peopleBack()">← 戻る</button>
   </div>
 
   <!-- 電話番号（テンキー） -->
   <div id="stepPhone" class="step">
     <h2>ご連絡先（電話番号）</h2>
+    <p class="hint" id="phone-hint" style="margin-top:-15px"></p>
     <div class="display" id="disp-contact"></div>
     <div class="keypad" id="pad-contact"></div>
     <p class="msg" id="msg-contact"></p>
-    <button class="btn" onclick="contactNext()">次へ</button>
+    <div class="row-btns">
+      <button class="btn btn-gray" onclick="showPeople()">← 戻る</button>
+      <button class="btn" onclick="contactNext()">次へ</button>
+    </div>
   </div>
 
   <!-- 体温（テンキー） -->
   <div id="stepTemp" class="step">
-    <h2>本日の体温</h2>
+    <h2 id="temp-title">本日の体温</h2>
     <div class="display" id="disp-temp"></div>
     <div class="keypad" id="pad-temp"></div>
     <p class="msg" id="msg-temp">数字を3つ押してください（例：3 → 6 → 5 で 36.5℃）</p>
-    <button class="btn" onclick="tempNext()">確認へ</button>
+    <div class="row-btns">
+      <button class="btn btn-gray" onclick="askName()">← 戻る</button>
+      <button class="btn" onclick="tempNext()">次へ</button>
+    </div>
   </div>
 
   <!-- 最終確認 -->
@@ -153,13 +179,14 @@
     <div class="summary">
       <p><strong>用件：</strong> <span id="res-purpose"></span></p>
       <p><strong>訪問先：</strong> <span id="res-target"></span></p>
-      <p><strong>お名前：</strong> <span id="res-visitor"></span></p>
-      <p id="wrap-relation"><strong>続柄：</strong> <span id="res-relation"></span></p>
+      <p><strong>来訪者：</strong><br><span id="res-people" style="white-space:pre-line"></span></p>
       <p><strong>連絡先：</strong> <span id="res-contact"></span></p>
-      <p><strong>体温：</strong> <span id="res-temp"></span> 度</p>
     </div>
     <button class="btn" id="submitBtn" style="background-color:#4CAF50;" onclick="submitData()">送信する</button>
-    <button class="btn btn-gray" onclick="resetAll()">最初から</button>
+    <div class="row-btns">
+      <button class="btn btn-gray" onclick="showPhone()">← 戻る</button>
+      <button class="btn btn-gray" onclick="resetAll()">最初から</button>
+    </div>
   </div>
 
   <div id="stepDone" class="step">
@@ -189,6 +216,9 @@
     ];
 
     let data = {};
+    let people = [];       // 入力の終わった来訪者 [{relation, company, name, temp, tempDigits}]
+    let cur = {};          // いま入力中の来訪者
+    let sentCount = 0;     // 送信できた人数（途中で失敗したとき用）
     let targets = [];      // 選んだ訪問先（面会は複数OK）
     let lastQuery = '';    // 最後に入力した訪問先の文字
 
@@ -306,16 +336,18 @@
     // =====================================================
     //  受付の流れ
     // =====================================================
-    // 面会：面会先 → (追加) → 続柄 → お名前 → 電話 → 体温 → 確認
+    // 面会：面会先 → (追加) → [続柄 → お名前 → 体温]×人数 → 電話 → 確認
     function startVisit() {
       data = { purpose: '面会' };
+      people = []; cur = {};
       targets = [];
       askTarget('');
     }
 
-    // 業者：訪問先ボタン → 会社名 → お名前 → 電話 → 体温 → 確認
+    // 業者：訪問先ボタン → [会社名 → お名前 → 体温]×人数 → 電話 → 確認
     function startBusiness() {
-      data = { purpose: '業者・医療', relation: '（なし）' };
+      data = { purpose: '業者・医療' };
+      people = []; cur = {};
       targets = [];
       showStep('Place');
     }
@@ -400,10 +432,55 @@
       showStep('More');
     }
 
+    // 「ほかにも」画面から戻る：最後に選んだ人を外して、入力画面へ
+    function backFromMore() {
+      targets.pop();
+      askTarget(lastQuery);
+    }
+
     function finishTargets() {
       data.target = targets.join('、');
-      if (isBusiness()) askCompany();
-      else showStep('Relation');
+      startPerson();
+    }
+
+    // ===== 来訪者を1人ずつ入力する =====
+    // 面会：続柄 → お名前 → 体温　／　業者：会社名 → お名前 → 体温
+    function startPerson() {
+      cur = {};
+      if (isBusiness()) { askCompany(); return; }
+      document.getElementById('rel-title').innerText =
+        people.length ? 'ご一緒の方の続柄をお選びください' : '続柄をお選びください';
+      showStep('Relation');
+    }
+
+    function relationBack() {
+      if (people.length) showPeople();   // 追加をやめる
+      else showSelected();
+    }
+
+    // 表示・記録用の名前（業者は「会社名　名前」、面会は「名前（続柄）」）
+    function visitorName(p) {
+      return (isBusiness() && p.company) ? p.company + '　' + p.name : p.name;
+    }
+    function personLabel(p) {
+      return isBusiness() ? visitorName(p) : p.name + '（' + p.relation + '）';
+    }
+
+    function showPeople() {
+      const list = document.getElementById('people-list');
+      list.innerHTML = '';
+      people.forEach((p, i) => {
+        const el = document.createElement('p');
+        el.innerText = (i + 1) + '．' + personLabel(p) + '　' + p.temp + '℃';
+        list.appendChild(el);
+      });
+      showStep('People');
+    }
+
+    // 「ご一緒の方」画面から戻る：最後の人の体温入力に戻る
+    function peopleBack() {
+      cur = people.pop();
+      showTemp();
     }
 
     // 続柄ボタン
@@ -413,39 +490,52 @@
         const b = document.createElement('button');
         b.className = 'pick-btn' + (['親戚', '家族', '友人', 'その他'].indexOf(r) >= 0 ? ' sub' : '');
         b.innerText = r;
-        b.onclick = () => { data.relation = r; askName(); };
+        b.onclick = () => { cur.relation = r; askName(); };
         grid.appendChild(b);
       });
     })();
 
-    // 業者：会社名（学校名）
+    // 業者：会社名（学校名）。1人ずつ聞く（担当者会議などで別の会社の方が一緒に来るため）
     function askCompany() {
+      const prev = people.length ? people[people.length - 1].company : '';
+      const second = people.length > 0;
       openKana({
-        title: '会社名（学校名）',
-        hint: 'ひらがなで押すか「声で入力」で話してください。ない方は「なし」',
-        value: data.company || '',
+        title: second ? 'ご一緒の方の<br>会社名（学校名）' : '会社名（学校名）',
+        hint: (second && prev)
+          ? '前の方と同じ会社なら、そのまま「決定」。違う会社なら「全部消す」を押して入力してください'
+          : 'ひらがなで押すか「声で入力」で話してください。ない方は「なし」',
+        value: cur.company !== undefined ? cur.company : prev,   // 2人目以降は前の方の会社名を入れておく
         placeholder: '例：やまだしょうじ',
         skipLabel: 'なし',
-        onSkip: () => { data.company = ''; askName(); },
-        onDone: t => { data.company = t; askName(); },
-        onBack: () => showStep('Place')
+        onSkip: () => { cur.company = ''; askName(); },
+        onDone: t => { cur.company = t; askName(); },
+        onBack: () => second ? showPeople() : showStep('Place')   // 2人目以降は追加をやめる
       });
     }
 
     // お名前
     function askName() {
       openKana({
-        title: 'あなたのお名前',
+        title: people.length ? 'ご一緒の方のお名前' : 'あなたのお名前',
         hint: 'ひらがなで押すか「声で入力」で話してください',
-        value: data.name || '',
+        value: cur.name || '',
         placeholder: '例：やまだたろう',
-        onDone: t => {
-          data.name = t;
-          data.visitor = (isBusiness() && data.company) ? data.company + '　' + t : t;
-          showStep('Phone');
-        },
+        onDone: t => { cur.name = t; showTemp(); },
         onBack: () => isBusiness() ? askCompany() : showStep('Relation')
       });
+    }
+
+    function showTemp() {
+      tempDigits = cur.tempDigits || '';
+      renderTemp();
+      document.getElementById('temp-title').innerText = cur.name + ' 様の体温';
+      setMsg('temp', '数字を3つ押してください（例：3 → 6 → 5 で 36.5℃）');
+      showStep('Temp');
+    }
+
+    function showPhone() {
+      document.getElementById('phone-hint').innerText = people.length > 1 ? '代表の方の番号を1つだけ押してください' : '';
+      showStep('Phone');
     }
 
     // =====================================================
@@ -502,7 +592,7 @@
         return;
       }
       data.contact = formatPhone(phoneDigits);
-      showStep('Temp');
+      showConfirm();
     }
 
     function tempNext() {
@@ -511,8 +601,11 @@
         setMsg('temp', '体温を確認してください（例：3 → 6 → 5 で 36.5℃）');
         return;
       }
-      data.temp = formatTemp(tempDigits);
-      showConfirm();
+      cur.temp = formatTemp(tempDigits);
+      cur.tempDigits = tempDigits;
+      people.push(cur);
+      cur = {};
+      showPeople();
     }
 
     // =====================================================
@@ -527,37 +620,45 @@
     function showConfirm() {
       document.getElementById('res-purpose').innerText = purposeLabel();
       document.getElementById('res-target').innerText = data.target || '未入力';
-      document.getElementById('res-visitor').innerText = data.visitor || '未入力';
-      document.getElementById('wrap-relation').style.display = isBusiness() ? 'none' : 'block';
-      document.getElementById('res-relation').innerText = data.relation || '未入力';
+      document.getElementById('res-people').innerText =
+        people.map(p => '・' + personLabel(p) + '　' + p.temp + '℃').join('\n');
       document.getElementById('res-contact').innerText = data.contact || '未入力';
-      document.getElementById('res-temp').innerText = data.temp || '未入力';
       showStep('Confirm');
     }
 
-    function submitData() {
+    // 1人につき1行で記録する（途中で失敗したら、もう一度押すと続きから送る）
+    async function submitData() {
       const btn = document.getElementById('submitBtn');
       btn.innerText = '送信中...';
       btn.disabled = true;
-
-      const sendData = Object.assign({}, data, { purpose: purposeLabel() });
-      fetch(GAS_URL, { method: 'POST', body: JSON.stringify(sendData) })
-        .then(res => res.json())
-        .then(res => {
+      try {
+        for (; sentCount < people.length; sentCount++) {
+          const p = people[sentCount];
+          const row = {
+            purpose: purposeLabel(),
+            target: data.target,
+            visitor: visitorName(p),
+            relation: isBusiness() ? '（なし）' : p.relation,
+            contact: data.contact,
+            temp: p.temp
+          };
+          const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(row) }).then(r => r.json());
           if (!res.ok) throw new Error(res.error || '保存に失敗しました');
-          showStep('Done');
-          setTimeout(resetAll, 5000);
-        })
-        .catch(err => {
-          alert('エラーが発生しました: ' + err.message);
-          btn.innerText = '送信する';
-          btn.disabled = false;
-        });
+        }
+        showStep('Done');
+        setTimeout(resetAll, 5000);
+      } catch (err) {
+        alert('エラーが発生しました: ' + err.message +
+              (sentCount ? '\n（' + sentCount + '人分は保存済みです。もう一度「送信する」を押すと続きを送ります）' : ''));
+        btn.innerText = '送信する';
+        btn.disabled = false;
+      }
     }
 
     // 最初の画面に戻す
     function resetAll() {
       data = {}; targets = []; lastQuery = '';
+      people = []; cur = {}; sentCount = 0;
       phoneDigits = ''; tempDigits = '';
       renderPhone(); renderTemp();
       setMsg('contact', '');
